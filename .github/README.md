@@ -16,7 +16,7 @@ Recipe Zamlr is a fork of [Mealie](https://github.com/mealie-recipes/mealie). Th
 First check if the bug also happens in plain Mealie.
 
 - If it does, report it [to Mealie](https://github.com/mealie-recipes/mealie/issues).
-- If it happens only in Recipe Zamlr, do not report it to Mealie. It is ours to fix.
+- If it happens only in Recipe Zamlr, or if you cannot check, send an email to <support@zamlr.com>. Please do not report it to Mealie.
 
 ## License
 
