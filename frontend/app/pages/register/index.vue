@@ -20,7 +20,8 @@
           dark
         >
           <v-toolbar-title class="text-h4 text-center">
-            Mealie
+            <!-- ZAMLR: the name comes from BRANDING_NAME. -->
+            {{ $appInfo.brandingName }}
           </v-toolbar-title>
         </v-toolbar>
         <AppLogo />

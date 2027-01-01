@@ -17,6 +17,8 @@
           <NuxtPage />
         </div>
       </v-scroll-x-transition>
+      <!-- ZAMLR: source notice -->
+      <ZamlrNotice />
     </v-main>
   </v-app>
 </template>

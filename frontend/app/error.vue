@@ -44,6 +44,8 @@
       </slot>
       <v-spacer />
     </v-card-actions>
+    <!-- ZAMLR: source notice -->
+    <ZamlrNotice />
   </v-app>
 </template>
 

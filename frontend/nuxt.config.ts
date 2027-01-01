@@ -1,7 +1,13 @@
 import { fileURLToPath } from "node:url";
 import { defineNuxtConfig } from "nuxt/config";
+// ZAMLR: our addresses
+import { ZAMLR_SITE_URL } from "./app/lib/zamlr/links";
 
 const AUTH_TOKEN = "mealie.access_token";
+
+// ZAMLR: our name and description
+const ZAMLR_NAME = "Recipe Zamlr";
+const ZAMLR_DESCRIPTION = "Recipe Zamlr is a recipe manager with a meal planner and shopping lists.";
 
 export default defineNuxtConfig({
   // Global page headers: https://go.nuxtjs.dev/config-head
@@ -30,25 +36,25 @@ export default defineNuxtConfig({
     baseURL: process.env.SUB_PATH || "/",
 
     head: {
-      title: "Mealie",
+      // ZAMLR: our name, description and icons
+      title: ZAMLR_NAME,
       meta: [
         { property: "og:type", content: "website" },
-        { property: "og:title", content: "Mealie" },
-        { property: "og:site_name", content: "Mealie" },
+        { property: "og:title", content: ZAMLR_NAME },
+        { property: "og:site_name", content: ZAMLR_NAME },
         {
           property: "og:description",
-          content: "Mealie is a recipe management app for your kitchen.",
+          content: ZAMLR_DESCRIPTION,
         },
         {
           property: "og:image",
-          content:
-            "https://raw.githubusercontent.com/mealie-recipes/mealie/9571816ac4eed5beacfc0abf6c03eff1427fd0eb/frontend/static/icons/android-chrome-512x512.png",
+          content: `${ZAMLR_SITE_URL}/zamlr/icon-512.png`,
         },
         { charset: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1" },
         {
           name: "description",
-          content: "Mealie is a recipe management app for your kitchen.",
+          content: ZAMLR_DESCRIPTION,
         },
       ],
       script: [
@@ -58,10 +64,10 @@ export default defineNuxtConfig({
         },
       ],
       link: [
-        { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
-        { rel: "shortcut icon", type: "image/png", href: "/icons/icon-x64.png" },
-        { rel: "apple-touch-icon", type: "image/png", href: "/icons/apple-touch-icon.png" },
-        { rel: "mask-icon", href: "/icons/safari-pinned-tab.svg" },
+        { rel: "icon", type: "image/x-icon", href: "/zamlr/favicon.ico" },
+        { rel: "shortcut icon", type: "image/png", href: "/zamlr/icon-64.png" },
+        { rel: "apple-touch-icon", type: "image/png", href: "/zamlr/apple-touch-icon.png" },
+        { rel: "mask-icon", href: "/zamlr/icon-mono.svg" },
         { rel: "manifest", href: "/manifest.webmanifest", crossorigin: "use-credentials" },
       ],
     },
@@ -248,7 +254,8 @@ export default defineNuxtConfig({
       installPrompt: true,
       periodicSyncForUpdates: 120,
     },
-    includeAssets: ["favicon.ico", "apple-touch-icon.png", "safari-pinned-tab.svg"],
+    // ZAMLR: our icons
+    includeAssets: ["zamlr/favicon.ico", "zamlr/apple-touch-icon.png", "zamlr/icon-mono.svg"],
     manifest: false, // This is served via the backend, see mealie/routes/spa/manifest.py
   },
 
