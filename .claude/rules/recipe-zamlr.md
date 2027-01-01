@@ -75,7 +75,7 @@ Security releases: upstream patches only its latest version. When release notes 
 
 ## Deployment
 
-- Production runs our own Docker image, built from this repository with upstream's `docker/Dockerfile`, on Debian servers with Docker Compose.
+- Production runs our own Docker image, built from this repository with upstream's `docker/Dockerfile`.
 - Tag images as `recipe-zamlr:<upstream version>-zamlr.<n>`, e.g. `recipe-zamlr:3.33.0-zamlr.1`.
 - Back up the data volume and database before every upgrade, and keep the previous image.
 - To roll back, restore the backup as well as the previous image: an older version may not work on a migrated database. Changes made since the backup are lost.
