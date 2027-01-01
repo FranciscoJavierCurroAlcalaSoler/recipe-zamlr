@@ -10,7 +10,7 @@ This plan can change. [FORK_CHANGES.md](FORK_CHANGES.md) lists what is already d
 The first version is small. It has three parts:
 
 1. **Tests and documents (done).** We added our own test workflow and the documents of the fork. The app did not change.
-2. **Name and source notice.** The app gets our name and icons. Every page shows a notice with a link to the source code.
+2. **Name and source notice (done).** The app has our name and icons. Every page shows a notice with a link to the source code.
 3. **Docker image.** GitHub builds the image. We try it on the server, and then it goes live.
 
 ## Planned features

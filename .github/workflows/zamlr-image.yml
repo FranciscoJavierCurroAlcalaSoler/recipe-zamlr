@@ -1,0 +1,370 @@
+name: Zamlr Image
+
+# A version tag such as `v3.33.0-zamlr.1` builds, tests and publishes the Docker image.
+# A pull request that changes this file is a rehearsal: it does the same, but it publishes nothing.
+on:
+  push:
+    tags:
+      - "v*-zamlr.*"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/zamlr-image.yml
+
+# A new run cancels the older run of the same pull request. Runs for the same tag wait for each other.
+concurrency:
+  group: zamlr-image-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # All other jobs use the version from this job. Mealie's build-package.yml puts it into a shell
+  # command, so nothing else may run before the version is checked.
+  check:
+    name: "Check Version"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      image: ${{ steps.version.outputs.image }}
+
+    steps:
+      - name: Check the version
+        id: version
+        env:
+          VERSION: ${{ github.event_name == 'pull_request' && 'v0.0.0-zamlr.0' || github.ref_name }}
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-zamlr\.[0-9]+$ ]]; then
+            echo "::error::The version must look like v3.33.0-zamlr.1, but it is: $VERSION"
+            exit 1
+          fi
+          # Registry names must be lower case.
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/recipe-zamlr:${VERSION#v}"
+          echo "Version: $VERSION"
+          echo "Image: $image"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Check that the commit is on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # A rehearsal checks the commit of `main` that the pull request is based on.
+          COMMIT: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$COMMIT" --jq .status)
+          echo "Compared with main, commit $COMMIT is: $status"
+          if [[ "$status" != identical && "$status" != behind ]]; then
+            echo "::error::The commit $COMMIT is not on main."
+            exit 1
+          fi
+
+      # This job asks without a login. The publish job asks again with a login, because only
+      # a login can see the versions of a private package.
+      - name: Check that the version is not published yet
+        env:
+          IMAGE: ${{ steps.version.outputs.image }}
+        run: &check-not-published |
+          name=${IMAGE#ghcr.io/}
+          tag=${name##*:}
+          name=${name%:*}
+          answer="$RUNNER_TEMP/registry-answer.json"
+          request=(curl --silent --show-error --retry 3 --max-time 30 --output "$answer" --write-out '%{http_code}')
+
+          if [[ -n "$REGISTRY_PASSWORD" ]]; then
+            status=$("${request[@]}" --user "$GITHUB_ACTOR:$REGISTRY_PASSWORD" \
+              "https://ghcr.io/token?service=ghcr.io&scope=repository:$name:pull,push")
+          else
+            status=$("${request[@]}" "https://ghcr.io/token?service=ghcr.io&scope=repository:$name:pull")
+          fi
+          if [[ "$status" == 200 ]]; then
+            token=$(jq --raw-output .token "$answer")
+            echo "::add-mask::$token"
+            status=$("${request[@]}" --header "Authorization: Bearer $token" \
+              --header "Accept: application/vnd.oci.image.index.v1+json" \
+              --header "Accept: application/vnd.oci.image.manifest.v1+json" \
+              --header "Accept: application/vnd.docker.distribution.manifest.list.v2+json" \
+              --header "Accept: application/vnd.docker.distribution.manifest.v2+json" \
+              "https://ghcr.io/v2/$name/manifests/$tag")
+          fi
+          code=$(jq --raw-output '.errors[0].code // empty' "$answer" || true)
+          echo "The registry answered: $status $code"
+
+          case "$status $code" in
+            200\ *)
+              echo "::error::$IMAGE is already published. Use a new version number."
+              exit 1
+              ;;
+            "404 MANIFEST_UNKNOWN" | "404 NAME_UNKNOWN")
+              echo "$IMAGE does not exist yet."
+              ;;
+            "403 DENIED")
+              # The registry gives this answer for a package that does not exist, and also for a
+              # package that this job may not read. In the publish job, a login that may not read
+              # the package may not write to it either. Then the push fails and overwrites nothing.
+              echo "The package does not exist yet, or this job may not read it."
+              ;;
+            *)
+              echo "::error::The registry did not say if $IMAGE exists. Try again later."
+              exit 1
+              ;;
+          esac
+
+  build-package:
+    name: "Build Python package"
+    needs: check
+    uses: ./.github/workflows/build-package.yml
+    with:
+      tag: ${{ needs.check.outputs.version }}
+
+  # The result of this job is a file. The test job and the publish job both use this file,
+  # so the published image is the tested image. There is no build cache.
+  build-image:
+    name: "Build Image"
+    needs: [check, build-package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Retrieve Python package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: backend-dist
+          path: dist
+
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          file: ./docker/Dockerfile
+          context: .
+          build-contexts: |
+            packages=dist
+          build-args: |
+            COMMIT=${{ github.sha }}
+          platforms: linux/amd64
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+          tags: ${{ needs.check.outputs.image }}
+          labels: |
+            org.opencontainers.image.title=Recipe Zamlr
+            org.opencontainers.image.description=A recipe manager with a meal planner and shopping lists
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.check.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+
+      - name: Hand over the image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: image
+          path: ${{ runner.temp }}/image.tar
+          if-no-files-found: error
+          # The image layers in the file are already compressed.
+          compression-level: 0
+          retention-days: 1
+
+  test-image:
+    name: "Test Image"
+    needs: [check, build-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      IMAGE: ${{ needs.check.outputs.image }}
+    outputs:
+      config-digest: ${{ steps.load.outputs.config-digest }}
+
+    # The passwords in this job protect nothing: the database exists only while the job runs.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: mealie
+          POSTGRES_PASSWORD: throwaway
+          POSTGRES_DB: mealie
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+        ports:
+          - 5432:5432
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Retrieve the image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: image
+          path: ${{ runner.temp }}
+
+      - name: Load image
+        id: load
+        run: |
+          docker load --input "$RUNNER_TEMP/image.tar"
+          config=$(tar -xOf "$RUNNER_TEMP/image.tar" manifest.json | jq --raw-output '.[0].Config')
+          echo "config-digest=sha256:${config##*/}" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Check the labels and the commit
+        run: |
+          config="$RUNNER_TEMP/config.json"
+          docker image inspect --format '{{json .Config}}' "$IMAGE" > "$config"
+          jq .Labels "$config"
+          jq --exit-status \
+            --arg source "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --arg version "$VERSION" \
+            --arg commit "$GITHUB_SHA" '
+              .Labels["org.opencontainers.image.source"] == $source
+              and .Labels["org.opencontainers.image.version"] == $version
+              and .Labels["org.opencontainers.image.revision"] == $commit
+              and (.Labels | any(.[]; contains("mealie-recipes")) | not)
+              and (.Env | any(. == "GIT_COMMIT_HASH=" + $commit))
+            ' "$config"
+
+      - name: Start container
+        run: |
+          docker run --detach --name recipe-zamlr --network host \
+            --health-interval 2s \
+            --env BASE_URL=http://localhost:9000 \
+            --env DB_ENGINE=postgres \
+            --env POSTGRES_SERVER=localhost \
+            --env POSTGRES_PORT=5432 \
+            --env POSTGRES_USER=mealie \
+            --env POSTGRES_PASSWORD=throwaway \
+            --env POSTGRES_DB=mealie \
+            "$IMAGE"
+
+      - name: Wait until the container is healthy
+        run: |
+          for _ in $(seq 1 90); do
+            state=$(docker inspect --format '{{.State.Status}} {{.State.Health.Status}}' recipe-zamlr)
+            case "$state" in
+              "running healthy") echo "The container is healthy."; exit 0 ;;
+              running*) sleep 2 ;;
+              *) break ;;
+            esac
+          done
+          echo "::error::The container did not become healthy. Its last state was: $state"
+          exit 1
+
+      - name: Check that the app reports the version
+        run: |
+          body="$RUNNER_TEMP/about.json"
+          content_type=$(curl -fsS -o "$body" -w '%{content_type}' http://localhost:9000/api/app/about)
+          echo "Content type: $content_type"
+          [[ "$content_type" == application/json* ]]
+          reported=$(jq --raw-output .version "$body")
+          echo "Version: $reported"
+          if [[ "$reported" != "$VERSION" ]]; then
+            echo "::error::The app reports the version $reported, but the version is $VERSION."
+            exit 1
+          fi
+
+      - name: Check that the login page loads
+        run: |
+          body="$RUNNER_TEMP/login.html"
+          content_type=$(curl -fsSL -o "$body" -w '%{content_type}' http://localhost:9000/login)
+          echo "Content type: $content_type"
+          [[ "$content_type" == text/html* ]]
+          grep --quiet 'id="__nuxt"' "$body"
+
+      # For an unknown address, the app answers with its start page and the status 200.
+      # So this step also compares the content type and the content.
+      - name: Check that the app serves our icons
+        run: |
+          body="$RUNNER_TEMP/icon"
+          for file in frontend/public/zamlr/*; do
+            case "$file" in
+              *.png) expected="image/png" ;;
+              *.svg) expected="image/svg+xml" ;;
+              *.ico) expected="image/vnd.microsoft.icon" ;;
+              *) echo "::error::This step does not know the content type of $file."; exit 1 ;;
+            esac
+            url="/zamlr/${file##*/}"
+            content_type=$(curl -fsS -o "$body" -w '%{content_type}' "http://localhost:9000$url")
+            echo "$url: $content_type"
+            if [[ "$content_type" != "$expected" ]] || ! cmp "$file" "$body"; then
+              echo "::error::The app does not serve $url correctly."
+              exit 1
+            fi
+          done
+
+      - name: Print container logs
+        if: failure()
+        run: |
+          docker logs recipe-zamlr || true
+          docker logs "${{ job.services.postgres.id }}"
+
+  # Only this job can write to the registry, and only a pushed version tag starts it.
+  publish:
+    name: "Publish Image"
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [check, test-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ${{ needs.check.outputs.image }}
+
+    steps:
+      - name: Retrieve the image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: image
+          path: ${{ runner.temp }}
+
+      - name: Load image
+        run: docker load --input "$RUNNER_TEMP/image.tar"
+
+      - name: Log in to the registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Check again that the version is not published yet
+        env:
+          REGISTRY_PASSWORD: ${{ github.token }}
+        run: *check-not-published
+
+      - name: Publish image
+        run: docker push "$IMAGE"
+
+      - name: Write the job summary
+        env:
+          TESTED_CONFIG_DIGEST: ${{ needs.test-image.outputs.config-digest }}
+        run: |
+          manifest="$RUNNER_TEMP/manifest.json"
+          docker buildx imagetools inspect --raw "$IMAGE" > "$manifest"
+          digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$IMAGE")
+          size=$(jq '[.config.size, .layers[].size] | add' "$manifest" | numfmt --to=si --suffix=B)
+          {
+            echo "## Published image"
+            echo
+            echo "- Image: \`$IMAGE\`"
+            echo "- Digest: \`$digest\`"
+            echo "- Download size: $size"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          # An image keeps its config digest when it goes from the file to the registry.
+          published=$(jq --raw-output .config.digest "$manifest")
+          if [[ "$published" != "$TESTED_CONFIG_DIGEST" ]]; then
+            echo "::error::The published image ($published) is not the tested image ($TESTED_CONFIG_DIGEST)."
+            exit 1
+          fi
