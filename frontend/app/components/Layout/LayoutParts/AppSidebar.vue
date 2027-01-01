@@ -158,6 +158,9 @@
           </v-list>
         </v-menu>
       </v-list>
+      <!-- ZAMLR: source notice -->
+      <v-divider />
+      <ZamlrNotice />
     </template>
   </v-navigation-drawer>
 </template>

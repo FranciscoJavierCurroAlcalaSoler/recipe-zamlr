@@ -19,7 +19,8 @@ def serve_manifest():
         "display": "standalone",
         "background_color": "#1E1E1E",
         "theme_color": settings.theme.light_primary,
-        "description": "Mealie is a recipe management and meal planning app",
+        # ZAMLR: our description
+        "description": "Recipe Zamlr is a recipe manager with a meal planner and shopping lists.",
         "lang": "en",
         "display_override": ["standalone", "minimal-ui", "browser", "window-controls-overlay"],
         "categories": ["food", "lifestyle"],
@@ -39,66 +40,12 @@ def serve_manifest():
                 "text": "recipe_import_text",
             },
         },
+        # ZAMLR: our icons. There is no `screenshots` entry, because the pictures in /screenshots show Mealie.
         "icons": [
-            {"src": "/icons/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-            {"src": "/icons/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-            {
-                "src": "/icons/android-chrome-maskable-192x192.png",
-                "sizes": "192x192",
-                "type": "image/png",
-                "purpose": "maskable",
-            },
-            {
-                "src": "/icons/android-chrome-maskable-512x512.png",
-                "sizes": "512x512",
-                "type": "image/png",
-                "purpose": "maskable",
-            },
-        ],
-        "screenshots": [
-            {
-                "src": "/screenshots/home-narrow.png",
-                "sizes": "1600x2420",
-                "form_factor": "narrow",
-                "label": "Home Page",
-            },
-            {
-                "src": "/screenshots/recipe-narrow.png",
-                "sizes": "1600x2420",
-                "form_factor": "narrow",
-                "label": "Recipe Page",
-            },
-            {
-                "src": "/screenshots/editor-narrow.png",
-                "sizes": "1600x2420",
-                "form_factor": "narrow",
-                "label": "Editor Page",
-            },
-            {
-                "src": "/screenshots/parser-narrow.png",
-                "sizes": "1600x2420",
-                "form_factor": "narrow",
-                "label": "Parser Page",
-            },
-            {"src": "/screenshots/home-wide.png", "sizes": "2560x1460", "form_factor": "wide", "label": "Home Page"},
-            {
-                "src": "/screenshots/recipe-wide.png",
-                "sizes": "2560x1460",
-                "form_factor": "wide",
-                "label": "Recipe Page",
-            },
-            {
-                "src": "/screenshots/editor-wide.png",
-                "sizes": "2560x1460",
-                "form_factor": "wide",
-                "label": "Editor Page",
-            },
-            {
-                "src": "/screenshots/parser-wide.png",
-                "sizes": "2560x1460",
-                "form_factor": "wide",
-                "label": "Parser Page",
-            },
+            {"src": "/zamlr/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/zamlr/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/zamlr/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+            {"src": "/zamlr/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
         "shortcuts": [
             {

@@ -44,8 +44,9 @@
             color="gray"
             secondary
             target="_blank"
-            href="https://github.com/mealie-recipes/mealie/issues/new/choose"
+            :href="ZAMLR_BUG_REPORT_URL"
           >
+            <!-- ZAMLR: link to our instructions -->
             <template #icon>
               {{ $globals.icons.github }}
             </template>
@@ -216,10 +217,11 @@
               </template>
               <template v-else-if="property.slot === 'build'">
                 <v-list-item-subtitle>
+                  <!-- ZAMLR: link to our commit -->
                   <a
                     class="text-primary"
                     target="_blank"
-                    :href="`https://github.com/mealie-recipes/mealie/commit/${property.value}`"
+                    :href="getZamlrCommitUrl(property.value)"
                   >
                     {{ property.value }}
                   </a>
@@ -227,10 +229,11 @@
               </template>
               <template v-else-if="property.slot === 'version' && property.value !== 'develop' && property.value !== 'nightly'">
                 <v-list-item-subtitle>
+                  <!-- ZAMLR: link to the source of this version -->
                   <a
                     class="text-primary"
                     target="_blank"
-                    :href="`https://github.com/mealie-recipes/mealie/releases/tag/${property.value}`"
+                    :href="getZamlrSourceUrl(property.value)"
                   >
                     {{ property.value }}
                   </a>
@@ -263,6 +266,8 @@ import { useAsyncKey } from "~/composables/use-utils";
 import StatsCards from "~/components/global/StatsCards.vue";
 import type { AppStatistics, CheckAppConfig } from "~/lib/api/types/admin";
 import AppLoader from "~/components/global/AppLoader.vue";
+// ZAMLR: links to our repository
+import { getZamlrCommitUrl, getZamlrSourceUrl, ZAMLR_BUG_REPORT_URL } from "~/lib/zamlr/links";
 
 interface SimpleCheck {
   id: string;
