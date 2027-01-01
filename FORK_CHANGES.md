@@ -3,6 +3,33 @@
 This file lists what Recipe Zamlr changed relative to [Mealie](https://github.com/mealie-recipes/mealie).
 The newest entry is at the top.
 
+## 1 January 2027: our name, icons and source notice
+
+The app now has our name and icons. Every page shows a notice with links to Mealie, the license and the source code.
+The notice also has a link to report a problem by email. There is no database change.
+See [pull request 2](https://github.com/FranciscoJavierCurroAlcalaSoler/recipe-zamlr/pull/2).
+
+We edited these files of Mealie. Each edit has a `ZAMLR:` comment:
+
+- `frontend/app/pages/login.vue`, `frontend/app/pages/register/index.vue` and `frontend/app/pages/admin/setup.vue`: the title shows the name from `BRANDING_NAME`.
+- `frontend/app/layouts/blank.vue`, `frontend/app/layouts/basic.vue`, `frontend/app/components/Layout/LayoutParts/AppSidebar.vue` and `frontend/app/error.vue`: show the notice.
+- `frontend/app/pages/admin/site-settings.vue`: the links for the version, the build and bug reports go to our repository.
+- `frontend/nuxt.config.ts`: our name, description and icons.
+- `mealie/routes/spa/manifest.py`: our description and icons for the installed app. The list of Mealie's screenshots is gone.
+- `mealie/routes/spa/__init__.py`: the link preview of a recipe without a photo shows our icon.
+- `mealie/routes/admin/admin_about.py`: the version check ignores our suffix, for example `-zamlr.1`.
+
+We added these files:
+
+- `frontend/public/zamlr/`: our icons.
+- `frontend/app/lib/zamlr/links.ts`: the addresses of our site, repository and support. Change them here if you run your own fork.
+- `frontend/app/components/Domain/Zamlr/ZamlrNotice.vue`: the notice.
+- `frontend/app/lang/zamlr/` and `frontend/app/composables/use-zamlr-i18n.ts`: our texts in English, German and Spanish.
+- `mealie/core/zamlr_version.py`: finds the Mealie version that our version is based on.
+- Tests: `ZamlrNotice.test.ts`, `test_zamlr_spa.py`, `test_zamlr_version.py` and `zamlr-branding.spec.ts`.
+
+`.github/README.md` now gives the email address for bug reports.
+
 ## 1 January 2027: tests and documents
 
 The app did not change. [Pull request 1](https://github.com/FranciscoJavierCurroAlcalaSoler/recipe-zamlr/pull/1) added these files:
