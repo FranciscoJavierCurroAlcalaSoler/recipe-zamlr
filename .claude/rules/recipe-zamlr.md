@@ -76,7 +76,11 @@ Security releases: upstream patches only its latest version. When release notes 
 ## Deployment
 
 - Production runs our own Docker image, built from this repository with upstream's `docker/Dockerfile`.
-- Tag images as `recipe-zamlr:<upstream version>-zamlr.<n>`, e.g. `recipe-zamlr:3.33.0-zamlr.1`.
+- The full image name is `ghcr.io/franciscojaviercurroalcalasoler/recipe-zamlr:<upstream version>-zamlr.<n>`, e.g. `ghcr.io/franciscojaviercurroalcalasoler/recipe-zamlr:3.33.0-zamlr.1`. There is no `latest` tag.
+- To make a version, first check that all checks on the newest commit of `main` are green. Then push the tag `v<upstream version>-zamlr.<n>` for that commit, e.g. `v3.33.0-zamlr.1`.
+- The tag starts `.github/workflows/zamlr-image.yml`, which builds, tests and publishes the image. Its job summary shows the image name, the digest and the size. The app reports the tag as its version.
+- A published version is never overwritten: the workflow stops if the image already exists. The next version gets a new number.
+- A pull request that changes this workflow runs it as a rehearsal, which publishes nothing.
 - Back up the data volume and database before every upgrade, and keep the previous image.
 - To roll back, restore the backup as well as the previous image: an older version may not work on a migrated database. Changes made since the backup are lost.
 - Once our own migrations are in the database, it can't simply be switched back to the stock Mealie image.

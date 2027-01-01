@@ -3,6 +3,17 @@
 This file lists what Recipe Zamlr changed relative to [Mealie](https://github.com/mealie-recipes/mealie).
 The newest entry is at the top.
 
+## 1 January 2027: Docker image
+
+The app did not change. GitHub can now build, test and publish our Docker image when we push a version tag.
+See [pull request 3](https://github.com/FranciscoJavierCurroAlcalaSoler/recipe-zamlr/pull/3).
+
+We added this file:
+
+- `.github/workflows/zamlr-image.yml`: builds the image for amd64, tests it with PostgreSQL 17, and publishes it in GitHub's container registry. A published version is never overwritten.
+
+`.claude/rules/recipe-zamlr.md` now explains how to make a version.
+
 ## 1 January 2027: our name, icons and source notice
 
 The app now has our name and icons. Every page shows a notice with links to Mealie, the license and the source code.
