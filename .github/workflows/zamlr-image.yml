@@ -123,11 +123,64 @@ jobs:
     with:
       tag: ${{ needs.check.outputs.version }}
 
-  image:
-    name: "Build and Test Image"
+  # The result of this job is a file. The test job and the publish job both use this file,
+  # so the published image is the tested image. There is no build cache.
+  build-image:
+    name: "Build Image"
     needs: [check, build-package]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Retrieve Python package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: backend-dist
+          path: dist
+
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          file: ./docker/Dockerfile
+          context: .
+          build-contexts: |
+            packages=dist
+          build-args: |
+            COMMIT=${{ github.sha }}
+          platforms: linux/amd64
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+          tags: ${{ needs.check.outputs.image }}
+          labels: |
+            org.opencontainers.image.title=Recipe Zamlr
+            org.opencontainers.image.description=A recipe manager with a meal planner and shopping lists
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.check.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+
+      - name: Hand over the image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: image
+          path: ${{ runner.temp }}/image.tar
+          if-no-files-found: error
+          # The image layers in the file are already compressed.
+          compression-level: 0
+          retention-days: 1
+
+  test-image:
+    name: "Test Image"
+    needs: [check, build-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       VERSION: ${{ needs.check.outputs.version }}
       IMAGE: ${{ needs.check.outputs.image }}
@@ -152,36 +205,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-
-      - name: Retrieve Python package
+      - name: Retrieve the image
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: backend-dist
-          path: dist
-
-      # The result is a file. This job tests the image from the file, and the publish job pushes
-      # the image from the same file. There is no build cache.
-      - name: Build image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          file: ./docker/Dockerfile
-          context: .
-          build-contexts: |
-            packages=dist
-          build-args: |
-            COMMIT=${{ github.sha }}
-          platforms: linux/amd64
-          outputs: type=docker,dest=${{ runner.temp }}/image.tar
-          tags: ${{ env.IMAGE }}
-          labels: |
-            org.opencontainers.image.title=Recipe Zamlr
-            org.opencontainers.image.description=A recipe manager with a meal planner and shopping lists
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.version=${{ env.VERSION }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.licenses=AGPL-3.0-only
+          name: image
+          path: ${{ runner.temp }}
 
       - name: Load image
         id: load
@@ -280,21 +308,11 @@ jobs:
           docker logs recipe-zamlr || true
           docker logs "${{ job.services.postgres.id }}"
 
-      - name: Hand over the tested image
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: tested-image
-          path: ${{ runner.temp }}/image.tar
-          if-no-files-found: error
-          # The image layers in the file are already compressed.
-          compression-level: 0
-          retention-days: 1
-
   # Only this job can write to the registry, and only a pushed version tag starts it.
   publish:
     name: "Publish Image"
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [check, image]
+    needs: [check, test-image]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -304,10 +322,10 @@ jobs:
       IMAGE: ${{ needs.check.outputs.image }}
 
     steps:
-      - name: Retrieve the tested image
+      - name: Retrieve the image
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: tested-image
+          name: image
           path: ${{ runner.temp }}
 
       - name: Load image
@@ -330,7 +348,7 @@ jobs:
 
       - name: Write the job summary
         env:
-          TESTED_CONFIG_DIGEST: ${{ needs.image.outputs.config-digest }}
+          TESTED_CONFIG_DIGEST: ${{ needs.test-image.outputs.config-digest }}
         run: |
           manifest="$RUNNER_TEMP/manifest.json"
           docker buildx imagetools inspect --raw "$IMAGE" > "$manifest"
