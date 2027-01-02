@@ -3,6 +3,22 @@
 This file lists what Recipe Zamlr changed relative to [Mealie](https://github.com/mealie-recipes/mealie).
 The newest entry is at the top.
 
+## 2 January 2027: new groups are private by default
+
+The checkbox "Keep My Recipes Private" on the sign-up form is now ticked at the start.
+The server also makes a new group private when a sign-up does not send the field.
+Users can still untick the checkbox to create a public group. Existing groups keep their settings. There is no database change.
+See [pull request 4](https://github.com/FranciscoJavierCurroAlcalaSoler/recipe-zamlr/pull/4).
+
+We edited one line in each of these two files of Mealie:
+
+- `mealie/schema/user/registration.py`: the default of `private` is `True`.
+- `frontend/app/pages/register/index.vue`: `groupPrivate` starts as `true`.
+
+These two lines have no `ZAMLR:` comment on purpose, because we may offer the change to Mealie. Check both files at the next sync.
+
+We added tests to Mealie's `test_group_registration.py` and `test_group_invitation.py`. We also added our own browser test, `zamlr-signup.spec.ts`.
+
 ## 1 January 2027: Docker image
 
 The app did not change. GitHub can now build, test and publish our Docker image when we push a version tag.
